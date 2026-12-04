@@ -1,0 +1,14 @@
+{
+  "device_id" : "CNC-01",
+  "mode" : "DEMO",
+  "input_signal" : 0,
+  "machine_status" : "RUNNING",
+  "green_led" : true,
+  "red_led" : false,
+  "idle_threshold_seconds" : 10,
+  "work_time_seconds" : 728,
+  "idle_time_seconds" : 0,
+  "current_idle_seconds" : 0,
+  "alarm_on" : false,
+  "manual_alarm_on" : false
+}

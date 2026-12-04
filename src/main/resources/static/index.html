@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MachineMonitor — панель мониторинга</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="header">
+      <div><p class="eyebrow">ПРОМЫШЛЕННЫЙ МОНИТОРИНГ / ЛР-5</p><h1>MachineMonitor</h1><p class="muted">Панель мониторинга времени работы и простоев</p></div>
+      <span class="mock-label">BACKEND · Имитатор ESP32 на сервере</span>
+    </header>
+    <p id="connection-status" role="status" class="muted">Подключение к серверу…</p>
+    <section class="overview panel" aria-label="Состояние оборудования">
+      <div><p class="label">Устройство</p><h2 id="device-id"></h2></div>
+      <div><p class="label">Состояние станка</p><h2 id="machine-status"></h2><span id="status-code" class="muted"></span></div>
+      <div><p class="label">Текущий режим</p><h2 id="current-mode"></h2></div>
+      <div><p class="label">Сигнал датчика DO</p><h2 id="input-signal"></h2></div>
+    </section>
+    <section class="metrics" aria-label="Статистика">
+      <article class="panel metric"><p class="label">Время работы</p><strong id="work-time"></strong><p class="muted">С начала наблюдения</p></article>
+      <article class="panel metric"><p class="label">Общий простой</p><strong id="idle-time"></strong><p class="muted">Накопленное время</p></article>
+      <article class="panel metric"><p class="label">Текущий простой</p><strong id="current-idle"></strong><p class="muted">До следующего запуска</p></article>
+      <article class="panel metric"><p class="label">Доля времени работы</p><strong id="utilization"></strong><div class="track"><div id="utilization-bar"></div></div></article>
+    </section>
+    <div class="workspace">
+      <section class="panel controls">
+        <h2>Управление устройством</h2>
+        <p class="label">Режим работы</p>
+        <div class="button-row" id="mode-buttons">
+          <button data-mode="AUTO">AUTO</button><button data-mode="MANUAL">MANUAL</button><button data-mode="DEMO">DEMO</button>
+        </div>
+        <p id="mode-description" class="muted description"></p>
+        <div class="separator"></div>
+        <p class="label">Имитатор станка</p>
+        <div class="button-row"><button id="start-machine">Запустить</button><button id="stop-machine">Остановить</button></div>
+        <p class="muted">Изменяет тестовый сигнал датчика, а не реальный станок.</p>
+        <div class="separator"></div>
+        <p class="label">Ручная сигнализация</p>
+        <div class="button-row"><button id="alarm-on">Включить</button><button id="alarm-off">Выключить</button></div>
+        <p class="muted">Доступна только в режиме MANUAL.</p>
+        <button id="reset" class="reset">Сбросить тестовые данные</button>
+      </section>
+      <section class="panel indicators">
+        <h2>Индикация и сигнализация</h2>
+        <div class="led-row"><span id="green-led" class="led green"></span><div><strong>Зелёный светодиод</strong><p id="green-value" class="muted"></p></div></div>
+        <div class="led-row"><span id="red-led" class="led red"></span><div><strong>Красный светодиод</strong><p id="red-value" class="muted"></p></div></div>
+        <div class="separator"></div>
+        <p class="label">Сигнализация</p><p id="alarm-status" class="alarm-status"></p>
+        <p class="label">Порог длительного простоя</p><h2 id="threshold"></h2>
+        <p class="muted">В AUTO после достижения порога красный индикатор мигает. В DEMO индикаторы переключаются независимо от датчика.</p>
+      </section>
+    </div>
+    <section class="panel json-panel"><div class="section-heading"><h2>Цифровая модель STATE</h2><span class="muted">JSON / REST API</span></div><pre id="json-state"></pre></section>
+    <footer>Учебный прототип · Состояние хранится в data/state.json на сервере. ESP32 пока не подключена.</footer>
+  </main>
+</body>
+</html>
