@@ -1,4 +1,4 @@
-// ЛР-5: сервер — единственный источник состояния.
+// ЛР-6: сервер — единственный источник состояния.
 let state = null;
 let busy = false;
 const descriptions = {
@@ -75,7 +75,7 @@ async function sync(path = "status", method = "GET", body) {
         state = await request(path, method, body);
         buttons.forEach(button => button.disabled = false);
         render();
-        text("connection-status", "Сервер доступен · состояние получено через REST API");
+        text("connection-status", "Сервер доступен · состояние получено из MySQL через REST API");
         byId("connection-status").className = "muted";
     } catch (error) {
         text("connection-status", `Ошибка запроса: ${error.message}. Данные могут быть устаревшими.`);
@@ -98,3 +98,58 @@ byId("reset").addEventListener("click", () => sync("reset", "POST"));
 sync();
 // Периодическое чтение серверного состояния; никаких локальных таймеров станка.
 setInterval(() => sync(), 250);
+
+
+// Журнал загружается отдельно, чтобы не задерживать управление и индикацию.
+let historyBusy = false;
+function formatDate(value) {
+    return new Date(value).toLocaleString("ru-RU", { hour12: false });
+}
+function renderRows(id, rows, columns, emptyMessage) {
+    const body = byId(id);
+    const fragment = document.createDocumentFragment();
+    if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = columns;
+        td.textContent = emptyMessage;
+        tr.append(td);
+        fragment.append(tr);
+    }
+    for (const values of rows) {
+        const tr = document.createElement("tr");
+        for (const value of values) {
+            const td = document.createElement("td");
+            td.textContent = value;
+            tr.append(td);
+        }
+        fragment.append(tr);
+    }
+    body.replaceChildren(fragment);
+}
+async function syncHistory() {
+    if (historyBusy) return;
+    historyBusy = true;
+    try {
+        const [history, commands] = await Promise.all([
+            request("history?limit=30"), request("commands?limit=20")
+        ]);
+        renderRows("history-rows", history.map(row => {
+            const s = row.state;
+            return [formatDate(row.recorded_at), s.mode, s.machine_status,
+                s.input_signal, s.green_led ? "Вкл" : "Выкл", s.red_led ? "Вкл" : "Выкл",
+                formatTime(s.work_time_seconds), formatTime(s.idle_time_seconds), s.alarm_on ? "Да" : "Нет"];
+        }), 9, "Пока нет состояний");
+        renderRows("command-rows", commands.map(row => [formatDate(row.recorded_at), row.device_id,
+            row.command, row.value]), 4, "Пока нет команд");
+        text("history-status", "Обновлено: " + new Date().toLocaleTimeString("ru-RU"));
+        byId("history-status").className = "muted";
+    } catch (error) {
+        text("history-status", `История недоступна: ${error.message}. Показаны последние полученные данные.`);
+        byId("history-status").className = "idle";
+    } finally {
+        historyBusy = false;
+    }
+}
+syncHistory();
+setInterval(syncHistory, 2000);

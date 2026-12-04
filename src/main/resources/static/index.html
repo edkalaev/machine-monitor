@@ -10,8 +10,8 @@
 <body>
   <main class="dashboard">
     <header class="header">
-      <div><p class="eyebrow">ПРОМЫШЛЕННЫЙ МОНИТОРИНГ / ЛР-5</p><h1>MachineMonitor</h1><p class="muted">Панель мониторинга времени работы и простоев</p></div>
-      <span class="mock-label">BACKEND · Имитатор ESP32 на сервере</span>
+      <div><p class="eyebrow">ПРОМЫШЛЕННЫЙ МОНИТОРИНГ / ЛР-6</p><h1>MachineMonitor</h1><p class="muted">Панель мониторинга времени работы и простоев</p></div>
+      <span class="mock-label">MYSQL · Имитатор ESP32 на сервере</span>
     </header>
     <p id="connection-status" role="status" class="muted">Подключение к серверу…</p>
     <section class="overview panel" aria-label="Состояние оборудования">
@@ -55,7 +55,16 @@
       </section>
     </div>
     <section class="panel json-panel"><div class="section-heading"><h2>Цифровая модель STATE</h2><span class="muted">JSON / REST API</span></div><pre id="json-state"></pre></section>
-    <footer>Учебный прототип · Состояние хранится в data/state.json на сервере. ESP32 пока не подключена.</footer>
+    <section class="panel history-panel">
+      <div class="section-heading"><h2>История состояний</h2><span class="muted">Последние 30 записей · MySQL</span></div>
+      <p id="history-status" class="muted" role="status">Загрузка истории…</p>
+      <div class="table-scroll"><table><thead><tr><th>Время</th><th>Режим</th><th>Станок</th><th>DO</th><th>Зелёный</th><th>Красный</th><th>Работа</th><th>Простой</th><th>Тревога</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+    </section>
+    <section class="panel history-panel">
+      <div class="section-heading"><h2>Журнал команд</h2><span class="muted">Последние 20 команд · MySQL</span></div>
+      <div class="table-scroll"><table><thead><tr><th>Время</th><th>Устройство</th><th>Команда</th><th>Значение</th></tr></thead><tbody id="command-rows"></tbody></table></div>
+    </section>
+    <footer>Учебный прототип · Состояния и команды хранятся в MySQL. ESP32 пока не подключена.</footer>
   </main>
 </body>
 </html>

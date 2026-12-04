@@ -31,3 +31,10 @@ footer { margin-top:20px; font-size:12px; color:var(--muted); }
 
 #connection-status { margin: 0 0 14px; }
 #connection-status.error { color: #ff7b83; }
+
+.history-panel { margin-top:16px; }
+#history-status { margin-top:8px; }
+.table-scroll { overflow:auto; max-height:360px; margin-top:12px; }
+.history-panel table { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.history-panel th,.history-panel td { text-align:left; padding:10px 9px; border-bottom:1px solid var(--border); }
+.history-panel th { color:var(--muted); position:sticky; top:0; background:var(--panel); }

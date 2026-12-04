@@ -1,55 +1,95 @@
 package ru.machinemonitor.storage;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import ru.machinemonitor.model.DeviceState;
+import org.springframework.transaction.annotation.Transactional;
+import ru.machinemonitor.model.*;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.*;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
 
 @Repository
 public class StateStorage {
-    private final ObjectMapper mapper;
-    private final Path path;
+    private static final String DEVICE = "CNC-01";
+    private static final String SELECT_STATES = """
+            SELECT s.*, d.device_id AS device_code
+            FROM states s JOIN devices d ON d.id = s.device_id
+            WHERE d.device_id = ? ORDER BY s.id DESC LIMIT ?
+            """;
+    private final JdbcTemplate jdbc;
 
-    public StateStorage(ObjectMapper mapper, @Value("${app.state-file}") String filename) {
-        this.mapper = mapper;
-        this.path = Path.of(filename).toAbsolutePath().normalize();
+    public StateStorage(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
+    @Transactional
     public DeviceState loadOrCreate() {
-        if (!Files.exists(path)) save(DeviceState.initial());
-        return read();
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM devices WHERE device_id = ?", Long.class, DEVICE) == 0) {
+            jdbc.update("INSERT INTO devices(device_id, name) VALUES (?, ?)", DEVICE, "Станок CNC-01");
+        }
+        List<StateRecord> history = history(1);
+        if (!history.isEmpty()) return history.getFirst().state();
+        DeviceState initial = DeviceState.initial();
+        insertState(initial);
+        return initial;
     }
 
     public DeviceState read() {
-        try {
-            return mapper.readValue(path.toFile(), DeviceState.class);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read " + path, e);
-        }
+        return history(1).getFirst().state();
     }
 
+    public List<StateRecord> history(int limit) {
+        return jdbc.query(SELECT_STATES, STATE_MAPPER, DEVICE, limit);
+    }
+
+    public List<CommandRecord> commands(int limit) {
+        return jdbc.query("""
+                SELECT c.id, c.recorded_at, d.device_id, c.command, c.command_value
+                FROM commands c JOIN devices d ON d.id = c.device_id
+                WHERE d.device_id = ? ORDER BY c.id DESC LIMIT ?
+                """, (rs, n) -> new CommandRecord(rs.getLong("id"),
+                rs.getTimestamp("recorded_at").toInstant(), rs.getString("device_id"),
+                rs.getString("command"), rs.getString("command_value")), DEVICE, limit);
+    }
+
+    @Transactional
     public void save(DeviceState state) {
-        // Сначала записываем временный файл, затем заменяем state.json.
-        Path temp = null;
-        try {
-            Files.createDirectories(path.getParent());
-            temp = Files.createTempFile(path.getParent(), "state-", ".tmp");
-            mapper.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), state);
-            try {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot save " + path, e);
-        } finally {
-            if (temp != null) {
-                try { Files.deleteIfExists(temp); } catch (IOException ignored) { }
-            }
-        }
+        insertState(state);
+    }
+
+    // Команда и её результат фиксируются атомарно в одной транзакции.
+    @Transactional
+    public void saveCommand(DeviceState state, String command, String value) {
+        jdbc.update("INSERT INTO commands(device_id, command, command_value) VALUES (?, ?, ?)",
+                deviceKey(state.deviceId()), command, value);
+        insertState(state);
+    }
+
+    private long deviceKey(String deviceId) {
+        return jdbc.queryForObject("SELECT id FROM devices WHERE device_id = ?", Long.class, deviceId);
+    }
+
+    private void insertState(DeviceState s) {
+        jdbc.update("""
+                INSERT INTO states(device_id, mode, input_signal, machine_status, green_led, red_led,
+                    idle_threshold_seconds, work_time_seconds, idle_time_seconds, current_idle_seconds,
+                    alarm_on, manual_alarm_on)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, deviceKey(s.deviceId()), s.mode().name(), s.inputSignal(), s.machineStatus().name(),
+                s.greenLed(), s.redLed(), s.idleThresholdSeconds(), s.workTimeSeconds(), s.idleTimeSeconds(),
+                s.currentIdleSeconds(), s.alarmOn(), s.manualAlarmOn());
+    }
+
+    private static final RowMapper<StateRecord> STATE_MAPPER = (rs, n) ->
+            new StateRecord(rs.getLong("id"), rs.getTimestamp("recorded_at").toInstant(), mapState(rs));
+
+    private static DeviceState mapState(ResultSet rs) throws SQLException {
+        return new DeviceState(rs.getString("device_code"), Mode.valueOf(rs.getString("mode")),
+                rs.getInt("input_signal"), MachineStatus.valueOf(rs.getString("machine_status")),
+                rs.getBoolean("green_led"), rs.getBoolean("red_led"), rs.getInt("idle_threshold_seconds"),
+                rs.getLong("work_time_seconds"), rs.getLong("idle_time_seconds"),
+                rs.getLong("current_idle_seconds"), rs.getBoolean("alarm_on"), rs.getBoolean("manual_alarm_on"));
     }
 }
