@@ -10,10 +10,12 @@
 <body>
   <main class="dashboard">
     <header class="header">
-      <div><p class="eyebrow">ПРОМЫШЛЕННЫЙ МОНИТОРИНГ / ЛР-6</p><h1>MachineMonitor</h1><p class="muted">Панель мониторинга времени работы и простоев</p></div>
-      <span class="mock-label">MYSQL · Имитатор ESP32 на сервере</span>
+      <div><p class="eyebrow">ПРОМЫШЛЕННЫЙ МОНИТОРИНГ / ЛР-7</p><h1>MachineMonitor</h1><p class="muted">Панель мониторинга времени работы и простоев</p></div>
+      <span class="mock-label">ESP32 · MYSQL · REST API</span>
     </header>
     <p id="connection-status" role="status" class="muted">Подключение к серверу…</p>
+    <p id="device-connection" role="status" class="muted">Ожидание телеметрии ESP32…</p>
+    <p id="desired-mode" class="muted"></p>
     <section class="overview panel" aria-label="Состояние оборудования">
       <div><p class="label">Устройство</p><h2 id="device-id"></h2></div>
       <div><p class="label">Состояние станка</p><h2 id="machine-status"></h2><span id="status-code" class="muted"></span></div>
@@ -35,14 +37,14 @@
         </div>
         <p id="mode-description" class="muted description"></p>
         <div class="separator"></div>
-        <p class="label">Имитатор станка</p>
+        <p class="label">Входной сигнал станка</p>
         <div class="button-row"><button id="start-machine">Запустить</button><button id="stop-machine">Остановить</button></div>
-        <p class="muted">Изменяет тестовый сигнал датчика, а не реальный станок.</p>
+        <p class="muted">Изменяй освещённость датчика в Wokwi. Эти кнопки отключены.</p>
         <div class="separator"></div>
         <p class="label">Ручная сигнализация</p>
         <div class="button-row"><button id="alarm-on">Включить</button><button id="alarm-off">Выключить</button></div>
         <p class="muted">Доступна только в режиме MANUAL.</p>
-        <button id="reset" class="reset">Сбросить тестовые данные</button>
+        <button id="reset" class="reset">Сброс на ESP32 (перезапуск)</button>
       </section>
       <section class="panel indicators">
         <h2>Индикация и сигнализация</h2>
@@ -64,7 +66,7 @@
       <div class="section-heading"><h2>Журнал команд</h2><span class="muted">Последние 20 команд · MySQL</span></div>
       <div class="table-scroll"><table><thead><tr><th>Время</th><th>Устройство</th><th>Команда</th><th>Значение</th></tr></thead><tbody id="command-rows"></tbody></table></div>
     </section>
-    <footer>Учебный прототип · Состояния и команды хранятся в MySQL. ESP32 пока не подключена.</footer>
+    <footer>Учебный прототип · Состояния и команды хранятся в MySQL. Источник телеметрии — ESP32.</footer>
   </main>
 </body>
 </html>

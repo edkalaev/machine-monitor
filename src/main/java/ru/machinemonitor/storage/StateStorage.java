@@ -67,6 +67,23 @@ public class StateStorage {
         insertState(state);
     }
 
+    // В ЛР-7 команда фиксируется отдельно от фактического STATE.
+    public void recordCommand(String command, String value) {
+        jdbc.update("INSERT INTO commands(device_id, command, command_value) VALUES (?, ?, ?)",
+                deviceKey(DEVICE), command, value);
+    }
+
+    public List<CommandRecord> latestRequested(String command, long afterId) {
+        return jdbc.query("""
+                SELECT c.id, c.recorded_at, d.device_id, c.command, c.command_value
+                FROM commands c JOIN devices d ON d.id = c.device_id
+                WHERE d.device_id = ? AND c.command = ? AND c.id > ?
+                ORDER BY c.id DESC LIMIT 1
+                """, (rs, n) -> new CommandRecord(rs.getLong("id"),
+                rs.getTimestamp("recorded_at").toInstant(), rs.getString("device_id"),
+                rs.getString("command"), rs.getString("command_value")), DEVICE, command, afterId);
+    }
+
     private long deviceKey(String deviceId) {
         return jdbc.queryForObject("SELECT id FROM devices WHERE device_id = ?", Long.class, deviceId);
     }

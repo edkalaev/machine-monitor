@@ -27,7 +27,7 @@ public class DeviceController {
     @PostMapping(value = "/machine", consumes = MediaType.APPLICATION_JSON_VALUE)
     public DeviceState setMachine(@RequestBody MachineRequest request) {
         if (request.running() == null) throw badRequest("running is required");
-        return service.setMachineRunning(request.running());
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Change the physical or Wokwi sensor instead");
     }
 
     @PostMapping(value = "/alarm", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -41,7 +41,12 @@ public class DeviceController {
     }
 
     @PostMapping("/reset")
-    public DeviceState reset() { return service.reset(); }
+    public DeviceState reset() {
+        throw new ResponseStatusException(HttpStatus.CONFLICT, "Restart ESP32 to reset its counters");
+    }
+
+    @GetMapping("/device/control")
+    public DeviceControl control() { return service.control(); }
 
     @GetMapping("/history")
     public List<StateRecord> history(@RequestParam(defaultValue = "30") int limit) {

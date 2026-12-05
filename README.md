@@ -1,49 +1,50 @@
-# MachineMonitor — ЛР-6 (Java + MySQL + AJAX)
+# MachineMonitor — ЛР-7 (ESP32 ↔ Java + MySQL)
 
-Продолжение ЛР-5. Java 21, Spring Boot 3.5, Maven, JdbcTemplate, MySQL 8.4, JavaScript Fetch API.
-ESP32 пока не подключена: источником данных остаётся серверный DeviceSimulator.
+Java 21, Spring Boot, JdbcTemplate, MySQL 8.4, JavaScript Fetch API, ESP32/MicroPython.
+Продолжение ЛР-6. Серверная имитация отключена; только ESP32 публикует фактическое состояние. Старые записи MySQL остаются, новые счётчики начинаются с момента запуска прошивки.
 
 ## Запуск
 
-1. Запустите Docker Desktop. В корне проекта: `cp .env.example .env`. Замените значения в `.env` на собственные локальные пароли (для простоты используйте буквы и цифры). Не публикуйте `.env`.
-2. `docker compose up -d --wait` и `docker compose ps`. БД `iot_system` и пользователь `machine_monitor` создаются при первом запуске с пустым томом. Порт 3306 должен быть свободен.
-3. В IntelliJ IDEA откройте Run → Edit Configurations для MachineMonitorApplication, укажите JDK 21 и Environment variables: `DB_PASSWORD=ваш_пароль_из_.env`. При необходимости задайте DB_URL, DB_USERNAME. IDEA не обязана автоматически читать `.env`.
-4. Запустите MachineMonitorApplication, откройте http://localhost:8080/. Для запуска из терминала вместо IDEA: `set -a; source ./.env; set +a; mvn spring-boot:run` (zsh/bash).
-5. Spring Boot создаёт таблицы из `schema.sql`. При первом запуске автоматически добавляются CNC-01 и начальный STATE. Старый `data/state.json` оставлен как пример из ЛР-5, не используется и не импортируется автоматически.
+1. Docker Desktop, затем `docker compose up -d --wait` в корне существующего репозитория. Сохраните свой `.env` из ЛР-6. Не публикуйте пароли.
+2. Запустите MachineMonitorApplication в IntelliJ IDEA с JDK 21 и DB_PASSWORD из ЛР-6. Откройте http://localhost:8080/. Сервер слушает только 127.0.0.1.
+3. В проекте Wokwi сохраните `diagram.json` без изменений, замените `main.py` содержимым `firmware/main.py`. GPIO 18 — DO, 25 — зелёный LED, 26 — красный LED. Сеть Wokwi-GUEST, пароль пустой.
+4. Выберите один из двух способов сетевого доступа ниже. Затем запустите симуляцию.
 
-## Хранение
+### Private Gateway (платный Wokwi)
 
-- `devices` — идентификатор и название устройства; `states` — снимки STATE и время записи; `commands` — успешно выполненные команды, значения, время.
-- GET /api/status читает последнюю запись по id. При изменении снимка добавляется новая строка; одинаковые снимки не дублируются фоновым таймером. Команды всегда фиксируются со снимком в одной транзакции. Частые изменения счётчиков и мигание создают частые записи: это учебная реализация без очистки истории.
-- Сброс статистики не удаляет историю; он записывает команду RESET и новый снимок. При рестарте сервера целые секунды восстанавливаются из БД; время выключения не учитывается.
-- История сохраняется в Docker-томе. `docker compose stop` останавливает БД, `docker compose up -d --wait` запускает вновь. `docker compose down -v` удалит данные — не используйте для обычной остановки.
+https://docs.wokwi.com/guides/esp32-wifi#the-private-gateway
 
-## API
+Запустите официальный wokwigw на Mac, F1 в редакторе Wokwi → Enable Private Wokwi IoT Gateway. В main.py оставьте BASE_URL = "http://host.wokwi.internal:8080", TOKEN пустой. Туннель и Python-мост не нужны.
 
-| Метод | URL | Тело / назначение |
-| --- | --- | --- |
-| GET | /api/status | Последний STATE из MySQL |
-| POST | /api/mode | {"mode":"MANUAL"} (AUTO, MANUAL, DEMO) |
-| POST | /api/machine | {"running":false} — имитация датчика |
-| POST | /api/alarm | {"enabled":true} — только MANUAL |
-| POST | /api/reset | Сброс счётчиков (без удаления истории) |
-| POST | /api/state | Полный STATE (все 12 полей); тестовый импорт снимка для CNC-01, симулятор продолжает работу от этого состояния |
-| GET | /api/history?limit=30 | Массив записей с id, recorded_at, state |
-| GET | /api/commands?limit=20 | Массив записей с id, recorded_at, device_id, command, value |
+### Бесплатный Wokwi: временный туннель (учебные данные)
 
-POST с телом требует Content-Type: application/json. Неверный режим/limit/STATE — 400; ручное управление не в MANUAL — 409. Лимит 1–200. История упорядочена от новых записей к старым; время в интерфейсе отображается в локальной зоне браузера. Состояние опрашивается каждые 250 мс, история каждые 2 с. Сервер слушает localhost, авторизации нет: только учебное использование.
+На Mac нужны Python 3 и cloudflared (например, `brew install cloudflared`). В первом терминале, из корня проекта:
+
+```sh
+export DEVICE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+printf '%s\n' "$DEVICE_TOKEN"
+python3 tools/device_bridge.py
+```
+
+Во втором терминале: `cloudflared tunnel --url http://127.0.0.1:8081`.
+Копируйте выданный временный HTTPS URL (без завершающего /) в BASE_URL в Wokwi. Не меняйте TOKEN в коде: введите одноразовый токен из первого терминала в Serial Monitor при запуске (Enter). При необходимости `serialMonitor.display` = `terminal` в diagram.json. Не включайте токен в скриншоты. Не публикуйте его и не используйте производственные данные: публичный шлюз Wokwi мониторится, MicroPython requests может не проверять сертификат сервера. Это временный демонстрационный доступ, не промышленная защита. Не открывайте туннель напрямую на 8080 или MySQL. Мост слушает localhost:8081 и пропускает только GET /api/device/control и POST /api/state с X-Device-Token. После демонстрации Ctrl+C в обоих терминалах; при следующем запуске новый токен и новый URL. Публичный URL не коммитьте, в firmware/main.py оставьте исходный адрес.
+
+## API и поведение
+
+- GET /api/status — последний фактический STATE из MySQL (может быть старым).
+- POST /api/mode {"mode":"MANUAL"} — записать REQUEST_MODE, сбросить запрошенную ручную тревогу; ответ содержит последний фактический STATE.
+- POST /api/alarm {"enabled":true} — REQUEST_ALARM, только когда запрошен MANUAL.
+- GET /api/device/control — запрошенные mode, manual_alarm_on, online. Настройки восстанавливаются из новых записей REQUEST_MODE/REQUEST_ALARM; старые команды ЛР-6 не воспроизводятся.
+- POST /api/state — полный STATE, все 12 полей. Принимает снимок ESP32, записывает в states, обновляет признак связи. Устройство считается онлайн 20 секунд после последнего успешно сохранённого снимка.
+- GET /api/history?limit=30 и GET /api/commands?limit=20 — журналы.
+- POST /api/machine и POST /api/reset отключены (409): вход меняется в Wokwi; перезапуск ESP32 обнуляет её счётчики, но не историю БД.
+
+ESP32 запрашивает настройки примерно каждые 2 с, публикует состояние каждые 5 с и при существенных изменениях (не чаще 1 с). Светодиоды управляются локально. Сеть синхронная, поэтому при задержках HTTP возможны паузы в опросе датчика и мигании; это учебный прототип. Веб-интерфейс показывает снимки выходов, не гарантирует отображение каждой фазы мигания. Если связь пропадает, последнее состояние остаётся в БД и помечается как устаревшее. Запросы режима сохраняются отдельно от телеметрии; совпадение запрошенного и фактического состояния не является уникальным ACK конкретной команды. При отключении сервера ESP32 сохраняет последнюю применённую настройку до восстановления связи или перезапуска. Сброс счётчиков при перезапуске ESP32 ожидаем.
 
 ## Проверка
 
-`mvn test` — тесты симулятора и REST API, тестовая H2 в режиме MySQL (без Docker). Совместимость с настоящей MySQL проверяется отдельно запуском приложения.
-
-В Postman: GET /api/status, POST /api/mode (MANUAL), GET /api/history, GET /api/commands. Проверьте неверный режим TEST. В браузере: AUTO, остановка на 10+ секунд, запуск, MANUAL + сигнализация, DEMO, обновление страницы. После перезапуска Spring Boot история и накопленные данные должны сохраниться.
-
-SQL-консоль: `docker compose exec mysql mysql -u machine_monitor -p iot_system` (введите DB_PASSWORD).
-
-```sql
-SHOW TABLES;
-SELECT * FROM devices;
-SELECT id, mode, machine_status, work_time_seconds, idle_time_seconds, alarm_on, recorded_at FROM states ORDER BY id DESC LIMIT 10;
-SELECT * FROM commands ORDER BY id DESC LIMIT 10;
-```
+- Wokwi: Wi-Fi connected, IP; POST state: 200 OK; изменение освещённости 1 / 1000 лк; IDLE/RUNNING на веб-панели; 10 секунд простоя в AUTO.
+- Web: MANUAL, ручная тревога, DEMO, AUTO. В Wokwi должно появиться Command received; фактический STATE обновится после POST.
+- Postman: GET /api/status, GET /api/device/control, GET /api/history?limit=10, GET /api/commands?limit=10.
+- Остановите симуляцию: через 20 секунд UI покажет отсутствие связи; счётчики не растут на сервере.
+- `mvn test` — тесты H2 и оставшиеся модульные тесты DeviceSimulator из ЛР-6. Реальный запуск MySQL/Wokwi проверяется отдельно.

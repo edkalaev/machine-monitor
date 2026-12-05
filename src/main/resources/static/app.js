@@ -1,4 +1,5 @@
-// ЛР-6: сервер — единственный источник состояния.
+// ЛР-7: ESP32 — источник телеметрии, сервер хранит её.
+let control = null;
 let state = null;
 let busy = false;
 const descriptions = {
@@ -47,10 +48,11 @@ function render() {
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", String(active));
     });
-    byId("start-machine").disabled = running;
-    byId("stop-machine").disabled = !running;
-    byId("alarm-on").disabled = s.mode !== "MANUAL" || s.manual_alarm_on;
-    byId("alarm-off").disabled = s.mode !== "MANUAL" || !s.manual_alarm_on;
+    byId("start-machine").disabled = true;
+    byId("stop-machine").disabled = true;
+    byId("reset").disabled = true;
+    byId("alarm-on").disabled = !control || !control.online || s.mode !== "MANUAL" || control.mode !== "MANUAL" || control.manual_alarm_on;
+    byId("alarm-off").disabled = !control || !control.online || s.mode !== "MANUAL" || control.mode !== "MANUAL" || !control.manual_alarm_on;
     text("json-state", JSON.stringify(s, null, 2));
 }
 
@@ -73,13 +75,20 @@ async function sync(path = "status", method = "GET", body) {
     buttons.forEach(button => button.disabled = true);
     try {
         state = await request(path, method, body);
+        control = await request("device/control");
         buttons.forEach(button => button.disabled = false);
         render();
-        text("connection-status", "Сервер доступен · состояние получено из MySQL через REST API");
+        text("connection-status", "Сервер доступен · последнее сохранённое состояние из MySQL");
+        text("device-connection", control.online ? "ESP32 на связи (телеметрия за последние 20 с)" : "ESP32 не на связи · показано последнее сохранённое состояние");
+        byId("device-connection").className = control.online ? "running" : "idle";
+        const pending = state.mode !== control.mode || state.manual_alarm_on !== control.manual_alarm_on;
+        text("desired-mode", `Запрошено: ${control.mode}, ручная тревога: ${control.manual_alarm_on ? "вкл" : "выкл"}${pending ? " · ожидается подтверждение ESP32" : " · совпадает с сохранённым STATE"}`);
         byId("connection-status").className = "muted";
     } catch (error) {
         text("connection-status", `Ошибка запроса: ${error.message}. Данные могут быть устаревшими.`);
         byId("connection-status").className = "error";
+        text("device-connection", "Связь с ESP32 не подтверждена");
+        byId("device-connection").className = "idle";
         buttons.forEach(button => button.disabled = true);
     } finally {
         busy = false;
@@ -97,7 +106,7 @@ byId("reset").addEventListener("click", () => sync("reset", "POST"));
 
 sync();
 // Периодическое чтение серверного состояния; никаких локальных таймеров станка.
-setInterval(() => sync(), 250);
+setInterval(() => sync(), 1000);
 
 
 // Журнал загружается отдельно, чтобы не задерживать управление и индикацию.
