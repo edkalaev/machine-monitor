@@ -13,19 +13,42 @@ except ImportError:
 # Private Gateway: URL ниже, TOKEN пустой.
 # Публичный учебный туннель: временный HTTPS URL; TOKEN вводится в консоли.
 # Не сохраняйте реальный токен в GitHub или общедоступном проекте Wokwi.
+# Настройки по умолчанию для Wokwi
 BASE_URL = "http://host.wokwi.internal:8080"
 TOKEN = ""
-if BASE_URL.startswith("https://") and not TOKEN:
-    TOKEN = input("Temporary device token: ").strip()
 SSID = "Wokwi-GUEST"
 PASSWORD = ""
+
+SENSOR_PIN = 18
+GREEN_PIN = 25
+RED_PIN = 26
+
+# Настройки физического устройства
+try:
+    import config
+
+    BASE_URL = config.BASE_URL
+    TOKEN = config.TOKEN
+    SSID = config.SSID
+    PASSWORD = config.PASSWORD
+
+    SENSOR_PIN = config.SENSOR_PIN
+    GREEN_PIN = config.GREEN_PIN
+    RED_PIN = config.RED_PIN
+
+except ImportError:
+    pass
+
+if BASE_URL.startswith("https://") and not TOKEN:
+    TOKEN = input("Temporary device token: ").strip()
+
 POLL_MS = 2000
 PUBLISH_MS = 5000
 RETRY_MS = 5000
 
-sensor = Pin(18, Pin.IN)
-green = Pin(25, Pin.OUT)
-red = Pin(26, Pin.OUT)
+sensor = Pin(SENSOR_PIN, Pin.IN, Pin.PULL_UP)
+green = Pin(GREEN_PIN, Pin.OUT)
+red = Pin(RED_PIN, Pin.OUT)
 state = {"device_id": "CNC-01", "mode": "AUTO", "input_signal": 1,
          "machine_status": "IDLE", "green_led": False, "red_led": False,
          "idle_threshold_seconds": 10, "work_time_seconds": 0,
@@ -107,7 +130,7 @@ def signature():
     return (state["mode"], state["input_signal"], state["alarm_on"], state["manual_alarm_on"])
 
 
-print("MachineMonitor LR7 booted")
+print("MachineMonitor LR8 booted")
 while True:
     update_local()
     now = ticks_ms()
